@@ -1,0 +1,15 @@
+---
+import Base from "../layouts/Base.astro";
+import { site } from "../config/site";
+---
+
+<Base title={`Page introuvable · ${site.name}`} noindex>
+  <section class="section not-found">
+    <div class="container container--narrow">
+      <p class="eyebrow">Erreur 404</p>
+      <h1>Page introuvable</h1>
+      <p>La page que vous cherchez n'existe pas ou a été déplacée.</p>
+      <p><a class="btn btn--primary" href="/">Retour à l'accueil</a></p>
+    </div>
+  </section>
+</Base>

@@ -1,0 +1,36 @@
+---
+import { Image } from "astro:assets";
+import { site } from "../config/site";
+import { paragraphs } from "../lib/format";
+import { resolveRef } from "../lib/images";
+
+const about = site.about;
+const img = about?.image ? resolveRef(about.image) : null;
+---
+
+{
+  about && (
+    <section class="section" id="a-propos" aria-labelledby="a-propos-title">
+      <div class={`container about ${img ? "about--with-image" : ""}`}>
+        <div class="about-text">
+          <p class="eyebrow">{site.cuisine}</p>
+          <h2 id="a-propos-title">{about.title ?? "À propos"}</h2>
+          {paragraphs(about.text).map((p) => (
+            <p>{p}</p>
+          ))}
+        </div>
+        {img && (
+          <Image
+            src={img.meta}
+            alt={img.alt}
+            class="about-img"
+            widths={[400, 640, 900]}
+            sizes="(min-width: 900px) 480px, 100vw"
+            loading="lazy"
+            decoding="async"
+          />
+        )}
+      </div>
+    </section>
+  )
+}

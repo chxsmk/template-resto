@@ -1,0 +1,66 @@
+---
+import { Picture } from "astro:assets";
+import { site } from "../config/site";
+import { getPrimaryCta } from "../lib/cta";
+import { resolveRef } from "../lib/images";
+
+const hero = site.images?.hero ? resolveRef(site.images.hero) : null;
+const cta = getPrimaryCta(site);
+const hasMenu = Boolean(site.menu?.length);
+const stamp = site.established ? `DEPUIS ${site.established} · ${site.cuisine.toUpperCase()} · ` : null;
+---
+
+<section class={`hero ${hero ? "" : "hero--plain"}`} aria-labelledby="hero-title">
+  {
+    hero && (
+      <Picture
+        src={hero.meta}
+        alt={hero.alt}
+        class="hero-img"
+        formats={["avif", "webp"]}
+        widths={[480, 768, 1200, 1600, 2000]}
+        sizes="100vw"
+        loading="eager"
+        fetchpriority="high"
+        decoding="async"
+      />
+    )
+  }
+  <div class="hero-content container">
+    <p class="eyebrow">{site.cuisine}{site.address ? ` · ${site.address.city}` : ""}</p>
+    <h1 id="hero-title">{site.name}</h1>
+    <p class="hero-tagline">{site.tagline}</p>
+    <div class="hero-actions">
+      {
+        cta && (
+          <a
+            class="btn btn--primary btn--lg"
+            href={cta.href}
+            {...(cta.external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+          >
+            {cta.label}
+          </a>
+        )
+      }
+      {hasMenu && <a class="btn btn--ghost btn--lg" href="#carte">Voir la carte</a>}
+    </div>
+  </div>
+  {stamp && (
+    <div class="hero-badge" aria-hidden="true">
+      <svg viewBox="0 0 200 200" class="badge-ring">
+        <defs>
+          <path id="badge-circle" d="M100,100 m-76,0 a76,76 0 1,1 152,0 a76,76 0 1,1 -152,0" />
+        </defs>
+        <text textLength="470" lengthAdjust="spacing">
+          <textPath href="#badge-circle" textLength="470" lengthAdjust="spacing">{stamp}</textPath>
+        </text>
+      </svg>
+      <span class="badge-year">{site.established}</span>
+    </div>
+  )}
+  {hasMenu && (
+    <a class="hero-scroll" href="#carte" aria-label="Découvrir la carte">
+      <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M4 8l7 7 7-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+    </a>
+  )}
+</section>

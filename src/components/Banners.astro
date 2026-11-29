@@ -1,0 +1,54 @@
+---
+import { site } from "../config/site";
+
+const closures = site.closures ?? [];
+const demo = site.options.demo;
+const tz = site.timezone ?? "Europe/Paris";
+---
+
+{
+  closures.map((c) => (
+    <div class="banner banner--closure" role="status" hidden data-closure data-from={c.showFrom ?? c.from} data-to={c.to}>
+      <p>{c.message}</p>
+    </div>
+  ))
+}
+{
+  closures.length > 0 && (
+    <script is:inline define:vars={{ tz }}>
+      {/* Exécuté avant le premier affichage : pas de décalage de mise en page. */}
+      (function () {
+        var d = new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(new Date());
+        document.querySelectorAll("[data-closure]").forEach(function (el) {
+          if (d >= el.dataset.from && d <= el.dataset.to) el.hidden = false;
+        });
+      })();
+    </script>
+  )
+}
+
+{
+  demo && (
+    <div class="banner banner--demo" data-demo-banner hidden>
+      <p>
+        Maquette réalisée par <a href="https://moramade.fr" rel="noopener">Chamora · moramade.fr</a>
+      </p>
+      <button type="button" aria-label="Fermer le bandeau" data-demo-close>
+        <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+      </button>
+    </div>
+    <script is:inline>
+      (function () {
+        var el = document.querySelector("[data-demo-banner]");
+        if (!el) return;
+        var dismissed = false;
+        try { dismissed = sessionStorage.getItem("demo-banner") === "off"; } catch (e) {}
+        if (!dismissed) el.hidden = false;
+        el.querySelector("[data-demo-close]").addEventListener("click", function () {
+          el.hidden = true;
+          try { sessionStorage.setItem("demo-banner", "off"); } catch (e) {}
+        });
+      })();
+    </script>
+  )
+}

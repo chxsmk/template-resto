@@ -1,0 +1,97 @@
+---
+import { Image } from "astro:assets";
+import { site } from "../config/site";
+import { getPrimaryCta } from "../lib/cta";
+import { resolveImage } from "../lib/images";
+
+const cta = getPrimaryCta(site);
+const hasInfos = Boolean(site.hours || site.address || site.phone || site.email);
+const links = [
+  site.menu?.length ? { href: "/#carte", label: "Carte" } : null,
+  site.about ? { href: "/#a-propos", label: "À propos" } : null,
+  site.images?.gallery?.length ? { href: "/#galerie", label: "Galerie" } : null,
+  hasInfos ? { href: "/#infos", label: "Infos" } : null,
+].filter((l): l is { href: string; label: string } => l !== null);
+
+const logo = site.images?.logo;
+---
+
+<header class="site-header">
+  <div class="container header-inner">
+    <a class="brand" href="/" aria-label={`${site.name}, accueil`}>
+      {
+        logo ? (
+          <Image src={resolveImage(logo.src)} alt={logo.alt} height={40} class="brand-logo" loading="eager" />
+        ) : (
+          <span class="brand-name">{site.name}</span>
+        )
+      }
+    </a>
+
+    {
+      links.length > 0 && (
+        <nav class="nav" id="menu-principal" aria-label="Navigation principale">
+          <ul>
+            {links.map((l) => (
+              <li>
+                <a href={l.href}>{l.label}</a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      )
+    }
+
+    <div class="header-actions">
+      {
+        cta && (
+          <a
+            class="btn btn--primary btn--sm"
+            href={cta.href}
+            {...(cta.external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+          >
+            {cta.label === "Réserver une table" ? "Réserver" : cta.label}
+          </a>
+        )
+      }
+      {
+        links.length > 0 && (
+          <button type="button" class="menu-toggle" aria-expanded="false" aria-controls="menu-principal" data-menu-toggle>
+            <span class="sr-only">Menu</span>
+            <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true">
+              <path d="M3 6h16M3 11h16M3 16h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+            </svg>
+          </button>
+        )
+      }
+    </div>
+  </div>
+</header>
+
+<noscript>
+  <style>
+    .menu-toggle { display: none !important; }
+    @media (max-width: 767px) { .nav { display: block !important; position: static !important; } }
+  </style>
+</noscript>
+
+<script>
+  const toggle = document.querySelector<HTMLButtonElement>("[data-menu-toggle]");
+  const nav = document.getElementById("menu-principal");
+  if (toggle && nav) {
+    const set = (open: boolean) => {
+      toggle.setAttribute("aria-expanded", String(open));
+      nav.classList.toggle("is-open", open);
+    };
+    toggle.addEventListener("click", () => set(toggle.getAttribute("aria-expanded") !== "true"));
+    nav.addEventListener("click", (e) => {
+      if ((e.target as HTMLElement).closest("a")) set(false);
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && toggle.getAttribute("aria-expanded") === "true") {
+        set(false);
+        toggle.focus();
+      }
+    });
+  }
+</script>

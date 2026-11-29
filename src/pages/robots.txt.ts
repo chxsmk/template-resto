@@ -1,0 +1,9 @@
+import type { APIRoute } from "astro";
+import { site } from "../config/site";
+
+export const GET: APIRoute = () => {
+  const body = site.options.demo
+    ? "User-agent: *\nDisallow: /\n"
+    : `User-agent: *\nAllow: /\n\nSitemap: ${new URL("/sitemap-index.xml", site.url).href}\n`;
+  return new Response(body, { headers: { "Content-Type": "text/plain; charset=utf-8" } });
+};

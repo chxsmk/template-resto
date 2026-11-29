@@ -1,0 +1,79 @@
+---
+import { getImage } from "astro:assets";
+import { site } from "../config/site";
+import { DAYS } from "../config/types";
+import { slotsOf } from "../lib/hours";
+import { resolveImage } from "../lib/images";
+import { telHref } from "../lib/format";
+
+const EN_DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+const pad = (t: string) => (t.length === 4 ? `0${t}` : t);
+
+const openingHoursSpecification = site.hours
+  ? DAYS.flatMap((d, i) =>
+      slotsOf(site.hours?.[d]).map((s) => ({
+        "@type": "OpeningHoursSpecification",
+        dayOfWeek: `https://schema.org/${EN_DAYS[i]}`,
+        opens: pad(s.open),
+        closes: pad(s.close),
+      })),
+    )
+  : [];
+
+const menu = (site.menu ?? []).filter((c) => c.items.length);
+const hasMenu = menu.map((cat) => ({
+  "@type": "MenuSection",
+  name: cat.name,
+  hasMenuItem: cat.items.map((it) => ({
+    "@type": "MenuItem",
+    name: it.name,
+    ...(it.description ? { description: it.description } : {}),
+    ...(typeof it.price === "number"
+      ? { offers: { "@type": "Offer", price: it.price.toFixed(2), priceCurrency: "EUR" } }
+      : {}),
+    ...(it.tags?.includes("vegetarien") ? { suitableForDiet: "https://schema.org/VegetarianDiet" } : {}),
+  })),
+}));
+
+let image: string[] | undefined;
+const imgs = [site.images?.hero, ...(site.images?.gallery ?? [])].filter(Boolean).slice(0, 4);
+if (imgs.length) {
+  image = await Promise.all(
+    imgs.map(async (r) => new URL((await getImage({ src: resolveImage(r!.src), width: 1200, format: "jpeg" })).src, site.url).href),
+  );
+}
+
+const data = {
+  "@context": "https://schema.org",
+  "@type": "Restaurant",
+  "@id": `${site.url}/#restaurant`,
+  name: site.name,
+  description: site.tagline,
+  url: site.url,
+  servesCuisine: site.cuisine,
+  ...(image ? { image } : {}),
+  ...(site.phone ? { telephone: telHref(site.phone).replace("tel:", "") } : {}),
+  ...(site.email ? { email: site.email } : {}),
+  ...(site.priceRange ? { priceRange: site.priceRange } : {}),
+  ...(site.address
+    ? {
+        address: {
+          "@type": "PostalAddress",
+          streetAddress: site.address.street,
+          postalCode: site.address.postalCode,
+          addressLocality: site.address.city,
+          addressCountry: site.address.country ?? "FR",
+        },
+      }
+    : {}),
+  ...(site.geo ? { geo: { "@type": "GeoCoordinates", latitude: site.geo.lat, longitude: site.geo.lng } } : {}),
+  ...(openingHoursSpecification.length ? { openingHoursSpecification } : {}),
+  ...(hasMenu.length ? { hasMenu: { "@type": "Menu", url: `${site.url}/#carte`, hasMenuSection: hasMenu } } : {}),
+  ...(site.options.reservationMode !== "aucun" ? { acceptsReservations: true } : {}),
+  ...(site.links?.reservation && site.options.reservationMode === "lien" ? { potentialAction: { "@type": "ReserveAction", target: site.links.reservation } } : {}),
+  sameAs: [site.links?.instagram, site.links?.facebook].filter(Boolean),
+};
+if (!(data.sameAs as unknown[]).length) delete (data as Partial<typeof data>).sameAs;
+---
+
+<script type="application/ld+json" set:html={JSON.stringify(data)} />

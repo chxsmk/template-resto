@@ -1,0 +1,49 @@
+---
+import { site } from "../config/site";
+import { getPrimaryCta } from "../lib/cta";
+
+const cta = getPrimaryCta(site);
+const delivery = site.links?.delivery ?? [];
+const reviews = site.links?.googleReviews;
+const show = Boolean(cta) || delivery.length > 0 || Boolean(reviews);
+const mode = site.options.reservationMode;
+---
+
+{
+  show && (
+    <section class="section section--cta" id="reservation" aria-labelledby="reservation-title">
+      <div class="container reservation">
+        <h2 id="reservation-title">{cta ? "Réserver votre table" : "Commander & avis"}</h2>
+        {cta && mode === "telephone" && site.phone && (
+          <p>Pour réserver, appelez-nous : c'est le plus simple !</p>
+        )}
+        {cta && mode === "lien" && <p>Réservez en ligne en quelques clics, c'est confirmé tout de suite.</p>}
+
+        <div class="reservation-actions">
+          {cta && (
+            <a
+              class="btn btn--secondary btn--lg"
+              href={cta.href}
+              {...(cta.external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+            >
+              {mode === "telephone" && site.phone ? `Appeler le ${site.phone}` : cta.label}
+              {cta.external && <span class="sr-only"> (nouvel onglet)</span>}
+            </a>
+          )}
+          {delivery.map((d) => (
+            <a class="btn btn--ghost-inv btn--lg" href={d.url} target="_blank" rel="noopener noreferrer">
+              {d.label}
+              <span class="sr-only"> (nouvel onglet)</span>
+            </a>
+          ))}
+          {reviews && (
+            <a class="btn btn--ghost-inv btn--lg" href={reviews} target="_blank" rel="noopener noreferrer">
+              Voir nos avis Google
+              <span class="sr-only"> (nouvel onglet)</span>
+            </a>
+          )}
+        </div>
+      </div>
+    </section>
+  )
+}

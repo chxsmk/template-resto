@@ -1,0 +1,179 @@
+---
+import { site } from "../config/site";
+import { displayPrice } from "../lib/format";
+
+const menu = (site.menu ?? []).filter((c) => c.items.length > 0);
+const slug = (s: string) =>
+  s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
+const tagLabel = { vegetarien: "Végé", epice: "Épicé" } as const;
+const tagTitle = { vegetarien: "Plat végétarien", epice: "Plat épicé" } as const;
+const pdf = site.links?.menuPdf;
+---
+
+{
+  menu.length > 0 && (
+    <section class="section section--alt" id="carte" aria-labelledby="carte-title" data-menu>
+      <div class="container">
+        <header class="section-head">
+          <p class="eyebrow">Ce qu'on vous sert</p>
+          <h2 id="carte-title">La carte</h2>
+        </header>
+
+        <div class="menu-card">
+        {menu.length > 1 && (
+          <nav class="chips" aria-label="Catégories de la carte" data-menu-tabs>
+            {menu.map((c) => (
+              <a href={`#carte-${slug(c.name)}`}>{c.name}</a>
+            ))}
+          </nav>
+        )}
+
+        <div class="menu-grid" data-menu-track>
+          {menu.map((cat) => (
+            <section class="menu-cat" id={`carte-${slug(cat.name)}`} aria-labelledby={`cat-${slug(cat.name)}`}>
+              <h3 id={`cat-${slug(cat.name)}`}>{cat.name}</h3>
+              {cat.description && <p class="menu-cat-desc">{cat.description}</p>}
+              <ul class="dishes">
+                {cat.items.map((item) => {
+                  const price = displayPrice(item);
+                  return (
+                    <li class="dish">
+                      <div class="dish-head">
+                        <span class="dish-name">
+                          {item.name}
+                          {item.tags?.map((t) => (
+                            <span class={`tag tag--${t}`} title={tagTitle[t]}>
+                              <span class="sr-only">{tagTitle[t]} : </span>
+                              <span aria-hidden="true">{tagLabel[t]}</span>
+                            </span>
+                          ))}
+                        </span>
+                        {price && <span class="dish-leader" aria-hidden="true" />}
+                        {price && <span class="dish-price">{price}</span>}
+                      </div>
+                      {item.description && <p class="dish-desc">{item.description}</p>}
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          ))}
+        </div>
+
+        </div>
+
+        {site.menuNote && <p class="menu-note">{site.menuNote}</p>}
+        {pdf && (
+          <p class="menu-pdf">
+            <a class="btn btn--outline" href={pdf} download>
+              Télécharger la carte (PDF)
+            </a>
+          </p>
+        )}
+      </div>
+    </section>
+  )
+}
+
+<script>
+  const root = document.querySelector<HTMLElement>("[data-menu]");
+  const tablist = root?.querySelector<HTMLElement>("[data-menu-tabs]");
+  const track = root?.querySelector<HTMLElement>("[data-menu-track]");
+  if (root && tablist && track) {
+    const tabs = Array.from(tablist.querySelectorAll<HTMLAnchorElement>("a"));
+    const panels = Array.from(track.children) as HTMLElement[];
+    if (tabs.length > 1 && tabs.length === panels.length) {
+      root.classList.add("menu--slider");
+      tablist.setAttribute("role", "tablist");
+      let active = 0;
+
+      tabs.forEach((tab, i) => {
+        tab.setAttribute("role", "tab");
+        tab.id = `tab-${i}`;
+        tab.setAttribute("aria-controls", panels[i].id);
+        panels[i].setAttribute("role", "tabpanel");
+        panels[i].setAttribute("aria-labelledby", tab.id);
+      });
+
+      // Hauteur fixe : celle de la catégorie la plus longue (la page ne "saute" plus entre onglets).
+      const fitHeight = () => {
+        const tallest = Math.max(...panels.map((p) => p.offsetHeight));
+        track.style.height = `${tallest + 8}px`;
+      };
+      const ro = new ResizeObserver(fitHeight);
+      panels.forEach((p) => ro.observe(p));
+
+      const setActive = (i: number) => {
+        active = i;
+        tabs.forEach((t, j) => {
+          t.setAttribute("aria-selected", String(j === i));
+          t.tabIndex = j === i ? 0 : -1;
+          panels[j].toggleAttribute("inert", j !== i);
+        });
+        panels[i].classList.add("is-shown");
+      };
+
+      // Glissement lent et fluide (le défilement "smooth" natif n'est pas réglable).
+      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      let animating = false;
+      const DURATION = 1100;
+      const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+      const animateTo = (left: number) => {
+        const start = track.scrollLeft;
+        const dist = left - start;
+        if (!dist || reduce) {
+          track.scrollLeft = left;
+          return;
+        }
+        animating = true;
+        track.classList.add("is-animating");
+        const t0 = performance.now();
+        const step = (now: number) => {
+          const t = Math.min((now - t0) / DURATION, 1);
+          track.scrollLeft = start + dist * ease(t);
+          if (t < 1) requestAnimationFrame(step);
+          else {
+            animating = false;
+            track.classList.remove("is-animating");
+          }
+        };
+        requestAnimationFrame(step);
+      };
+      const goTo = (i: number, smooth = true) => {
+        setActive(i);
+        const left = i * track.clientWidth;
+        if (smooth) animateTo(left);
+        else track.scrollLeft = left;
+      };
+
+      tabs.forEach((tab, i) =>
+        tab.addEventListener("click", (e) => {
+          e.preventDefault();
+          goTo(i);
+        }),
+      );
+      tablist.addEventListener("keydown", (e) => {
+        const dir = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+        if (!dir) return;
+        e.preventDefault();
+        const next = (active + dir + tabs.length) % tabs.length;
+        goTo(next);
+        tabs[next].focus();
+      });
+
+      // Balayage au doigt / à la molette : on synchronise l'onglet actif.
+      let timer: number | undefined;
+      track.addEventListener("scroll", () => {
+        if (animating) return;
+        window.clearTimeout(timer);
+        timer = window.setTimeout(() => {
+          const i = Math.round(track.scrollLeft / track.clientWidth);
+          if (i !== active && panels[i]) setActive(i);
+        }, 90);
+      });
+      window.addEventListener("resize", () => goTo(active, false));
+
+      setActive(0);
+    }
+  }
+</script>

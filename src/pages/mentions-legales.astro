@@ -1,0 +1,76 @@
+---
+import Base from "../layouts/Base.astro";
+import { site } from "../config/site";
+import { oneLineAddress } from "../lib/format";
+
+const TODO = "[à compléter]";
+const legal = site.legal;
+const demo = site.options.demo;
+const hosting = legal?.hosting ?? {
+  name: "Cloudflare, Inc.",
+  address: "101 Townsend St, San Francisco, CA 94107, États-Unis",
+  website: "https://www.cloudflare.com",
+};
+const v = (s?: string) => s || TODO;
+---
+
+<Base title={`Mentions légales · ${site.name}`} noindex>
+  <section class="section legal">
+    <div class="container container--narrow">
+      <h1>Mentions légales</h1>
+
+      {
+        demo && !legal && (
+          <p class="notice">
+            Maquette de démonstration : les informations légales de l'établissement seront renseignées avant la mise en
+            ligne définitive.
+          </p>
+        )
+      }
+
+      <h2>Éditeur du site</h2>
+      <p>
+        {v(legal?.companyName ?? (demo ? site.name : undefined))}
+        {legal?.legalForm && <>, {legal.legalForm}</>}
+        {legal?.capital && <> au capital de {legal.capital}</>}
+        <br />
+        SIRET : {v(legal?.siret)}
+        {legal?.vatNumber && <><br />TVA intracommunautaire : {legal.vatNumber}</>}
+        <br />
+        Siège : {legal?.headOffice ?? oneLineAddress(site) ?? TODO}
+        {site.email && <><br />Email : <a href={`mailto:${site.email}`}>{site.email}</a></>}
+        {site.phone && <><br />Téléphone : {site.phone}</>}
+      </p>
+      <p>Directeur de la publication : {v(legal?.publisher)}</p>
+
+      <h2>Conception et réalisation</h2>
+      <p>Site conçu et développé par <a href="https://moramade.fr" rel="noopener">Chamora</a> (moramade.fr).</p>
+
+      <h2>Hébergement</h2>
+      <p>
+        {hosting.name}<br />
+        {hosting.address}
+        {hosting.website && <><br /><a href={hosting.website} rel="noopener noreferrer">{hosting.website}</a></>}
+      </p>
+
+      <h2>Propriété intellectuelle</h2>
+      <p>
+        Les textes, la structure et les éléments graphiques de ce site sont la propriété de l'éditeur, sauf mention
+        contraire. Toute reproduction sans autorisation est interdite. Les photographies sont la propriété de leurs
+        auteurs respectifs{demo ? " (images de démonstration libres de droits)" : ""}.
+      </p>
+
+      <h2>Données personnelles et cookies</h2>
+      <p>
+        Ce site ne collecte aucune donnée personnelle, ne dépose aucun cookie de suivi et n'utilise aucun outil de mesure
+        d'audience. La carte intégrée dans la rubrique « Horaires &amp; accès » est fournie par Google Maps : son
+        chargement peut entraîner la transmission de votre adresse IP et le dépôt de cookies par Google, selon sa
+        <a href="https://policies.google.com/privacy" rel="noopener noreferrer">politique de confidentialité</a>.
+        Conformément au RGPD, vous disposez d'un droit d'accès, de rectification et de suppression des données vous
+        concernant, que vous pouvez exercer par email{site.email ? <> à <a href={`mailto:${site.email}`}>{site.email}</a></> : ""}.
+      </p>
+
+      <p><a href="/">← Retour à l'accueil</a></p>
+    </div>
+  </section>
+</Base>

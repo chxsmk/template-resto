@@ -1,0 +1,175 @@
+---
+import { Font, getImage } from "astro:assets";
+import "../styles/global.css";
+import { site } from "../config/site";
+import { themes } from "../config/themes";
+import { readableOn, oneLineAddress } from "../lib/format";
+import { resolveImage } from "../lib/images";
+import { configWarnings } from "../lib/cta";
+import Header from "../components/Header.astro";
+import Footer from "../components/Footer.astro";
+import FloatingCall from "../components/FloatingCall.astro";
+import Banners from "../components/Banners.astro";
+import JsonLd from "../components/JsonLd.astro";
+
+interface Props {
+  title?: string;
+  description?: string;
+  /** Affiche les données structurées Restaurant (page d'accueil). */
+  structuredData?: boolean;
+  /** Force noindex (en plus du mode démo). */
+  noindex?: boolean;
+}
+
+const { title, description, structuredData = false, noindex = false } = Astro.props;
+
+const theme = themes[site.theme];
+const colors = { ...theme.colors, ...(site.colors ?? {}) };
+
+const cssVars = [
+  `--primary:${colors.primary}`,
+  `--secondary:${colors.secondary}`,
+  `--bg:${colors.background}`,
+  `--text:${colors.text}`,
+  `--on-primary:${readableOn(colors.primary)}`,
+  `--on-secondary:${readableOn(colors.secondary)}`,
+  ...Object.entries(theme.vars).map(([k, v]) => `${k}:${v}`),
+].join(";");
+
+const city = site.address?.city;
+const pageTitle = title ?? site.seo?.title ?? `${site.name} · ${site.cuisine}${city ? ` à ${city}` : ""}`;
+const pageDescription =
+  description ??
+  site.seo?.description ??
+  `${site.name} : ${site.tagline}.${city ? ` ${site.cuisine} à ${city}` : ""}${oneLineAddress(site) ? `, ${oneLineAddress(site)}` : ""}.`;
+
+const canonical = new URL(Astro.url.pathname, site.url).href;
+
+// Image Open Graph : image dédiée, sinon le hero recadré en 1200×630.
+const ogRef = site.images?.og ?? site.images?.hero;
+let ogImage: string | undefined;
+if (ogRef) {
+  const og = await getImage({ src: resolveImage(ogRef.src), width: 1200, height: 630, format: "jpeg", quality: 80 });
+  ogImage = new URL(og.src, site.url).href;
+}
+
+const robots = site.options.demo || noindex ? "noindex, nofollow" : "index, follow";
+
+if (Astro.url.pathname === "/" || Astro.url.pathname === "") {
+  for (const w of configWarnings(site)) console.warn(`\x1b[33m[site.ts] ${w}\x1b[0m`);
+}
+---
+
+<!doctype html>
+<html lang="fr" data-theme={site.theme} style={cssVars}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{pageTitle}</title>
+    <meta name="description" content={pageDescription} />
+    <meta name="robots" content={robots} />
+    <meta name="theme-color" content={colors.primary} />
+    <link rel="canonical" href={canonical} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="fr_FR" />
+    <meta property="og:site_name" content={site.name} />
+    <meta property="og:title" content={pageTitle} />
+    <meta property="og:description" content={pageDescription} />
+    <meta property="og:url" content={canonical} />
+    {ogImage && <meta property="og:image" content={ogImage} />}
+    {ogImage && <meta property="og:image:width" content="1200" />}
+    {ogImage && <meta property="og:image:height" content="630" />}
+    <meta name="twitter:card" content={ogImage ? "summary_large_image" : "summary"} />
+
+    <script is:inline>document.documentElement.classList.add("js");</script>
+    <Font cssVariable="--font-heading" preload />
+    <Font cssVariable="--font-body" preload />
+
+    {structuredData && <JsonLd />}
+  </head>
+  <body>
+    <a class="skip-link" href="#contenu">Aller au contenu</a>
+    <div class="progress" aria-hidden="true"><span data-progress></span></div>
+    <Banners />
+    <Header />
+    <main id="contenu">
+      <slot />
+    </main>
+    <Footer />
+    <FloatingCall />
+
+    <script>
+      // Défilement : ombre du header, barre de progression, parallaxe du hero
+      const header = document.querySelector(".site-header");
+      const bar = document.querySelector<HTMLElement>("[data-progress]");
+      const heroPic = document.querySelector<HTMLElement>(".hero picture");
+      const heroEl = document.querySelector<HTMLElement>(".hero");
+      const motionOk = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      let ticking = false;
+      const update = () => {
+        ticking = false;
+        const y = window.scrollY;
+        header?.classList.toggle("is-scrolled", y > 8);
+        if (bar) {
+          const max = document.documentElement.scrollHeight - window.innerHeight;
+          bar.style.transform = `scaleX(${max > 0 ? Math.min(y / max, 1) : 0})`;
+        }
+        if (motionOk && heroPic && heroEl) {
+          const h = heroEl.offsetHeight;
+          heroPic.style.transform = `translate3d(0, ${Math.min(y, h) * 0.1}px, 0)`;
+        }
+      };
+      update();
+      window.addEventListener(
+        "scroll",
+        () => {
+          if (!ticking) {
+            ticking = true;
+            requestAnimationFrame(update);
+          }
+        },
+        { passive: true },
+      );
+
+      // Apparition progressive des blocs au défilement
+      if (motionOk && "IntersectionObserver" in window) {
+        const targets = document.querySelectorAll<HTMLElement>(
+          [
+            ".section-head",
+            ".chips",
+            ".menu-grid",
+            ".menu-note",
+            ".about-text",
+            ".carousel",
+            ".hours-card",
+            ".map",
+            ".contact-row",
+            ".reservation > *",
+            ".footer-grid > *",
+            ".legal .container > *",
+          ].join(","),
+        );
+        const io = new IntersectionObserver(
+          (entries) => {
+            for (const e of entries) {
+              if (e.isIntersecting) {
+                e.target.classList.add("is-visible");
+                io.unobserve(e.target);
+              }
+            }
+          },
+          { threshold: 0.12, rootMargin: "0px 0px -6% 0px" },
+        );
+        targets.forEach((el) => {
+          // Léger décalage entre éléments frères
+          const sibling = Array.from(el.parentElement?.children ?? []).indexOf(el);
+          el.style.setProperty("--d", `${Math.min(sibling, 4) * 0.08}s`);
+          el.classList.add("reveal");
+          io.observe(el);
+        });
+      }
+    </script>
+  </body>
+</html>

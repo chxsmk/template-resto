@@ -1,0 +1,136 @@
+---
+import { Image, getImage } from "astro:assets";
+import { site } from "../config/site";
+import { resolveRef } from "../lib/images";
+
+const photos = await Promise.all(
+  (site.images?.gallery ?? []).map(async (ref) => {
+    const { meta, alt } = resolveRef(ref);
+    const full = await getImage({ src: meta, width: Math.min(1600, meta.width), format: "webp", quality: 80 });
+    return { meta, alt, full: full.src };
+  }),
+);
+---
+
+{
+  photos.length > 0 && (
+    <section class="section" id="galerie" aria-labelledby="galerie-title">
+      <div class="container">
+        <header class="section-head">
+          <p class="eyebrow">En images</p>
+          <h2 id="galerie-title">La galerie</h2>
+        </header>
+
+        <div class="carousel" data-carousel>
+        <ul class="gallery" data-carousel-track tabindex="0" aria-label="Photos, faites défiler horizontalement">
+          {photos.map((p, i) => (
+            <li>
+              <button type="button" class="gallery-item" data-index={i} data-full={p.full} data-alt={p.alt} aria-haspopup="dialog">
+                <Image
+                  src={p.meta}
+                  alt={p.alt}
+                  width={640}
+                  height={480}
+                  widths={[320, 480, 640]}
+                  sizes="(min-width: 900px) 360px, (min-width: 600px) 33vw, 50vw"
+                  loading="lazy"
+                  decoding="async"
+                />
+                <span class="gallery-cap" aria-hidden="true">{p.alt}</span>
+                <span class="sr-only"> (agrandir)</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+        <button type="button" class="car-btn car-prev" data-car-prev aria-label="Photos précédentes" hidden>
+          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M13 3L6 10l7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+        </button>
+        <button type="button" class="car-btn car-next" data-car-next aria-label="Photos suivantes" hidden>
+          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M7 3l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+        </button>
+        </div>
+
+        <dialog class="lightbox" aria-label="Galerie photos" data-lightbox>
+          <figure>
+            <img alt="" data-lightbox-img />
+            <figcaption data-lightbox-caption />
+          </figure>
+          <button type="button" class="lb-btn lb-close" data-lb-close aria-label="Fermer">
+            <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3l14 14M17 3L3 17" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+          </button>
+          <button type="button" class="lb-btn lb-prev" data-lb-prev aria-label="Photo précédente">
+            <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M13 3L6 10l7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+          </button>
+          <button type="button" class="lb-btn lb-next" data-lb-next aria-label="Photo suivante">
+            <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M7 3l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+          </button>
+        </dialog>
+      </div>
+    </section>
+  )
+}
+
+<script>
+  const car = document.querySelector<HTMLElement>("[data-carousel]");
+  if (car) {
+    const track = car.querySelector<HTMLElement>("[data-carousel-track]")!;
+    const prev = car.querySelector<HTMLButtonElement>("[data-car-prev]")!;
+    const next = car.querySelector<HTMLButtonElement>("[data-car-next]")!;
+    const update = () => {
+      const max = track.scrollWidth - track.clientWidth;
+      prev.hidden = next.hidden = max <= 4;
+      prev.disabled = track.scrollLeft <= 4;
+      next.disabled = track.scrollLeft >= max - 4;
+    };
+    const step = (dir: number) => track.scrollBy({ left: dir * track.clientWidth * 0.85, behavior: "smooth" });
+    prev.addEventListener("click", () => step(-1));
+    next.addEventListener("click", () => step(1));
+    track.addEventListener("scroll", update, { passive: true });
+    track.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowRight") { e.preventDefault(); step(1); }
+      if (e.key === "ArrowLeft") { e.preventDefault(); step(-1); }
+    });
+    new ResizeObserver(update).observe(track);
+    update();
+  }
+
+  const dialog = document.querySelector<HTMLDialogElement>("[data-lightbox]");
+  if (dialog) {
+    const items = Array.from(document.querySelectorAll<HTMLButtonElement>(".gallery-item"));
+    const img = dialog.querySelector<HTMLImageElement>("[data-lightbox-img]")!;
+    const caption = dialog.querySelector<HTMLElement>("[data-lightbox-caption]")!;
+    let current = 0;
+    let opener: HTMLElement | null = null;
+
+    const show = (i: number) => {
+      current = (i + items.length) % items.length;
+      const el = items[current];
+      img.src = el.dataset.full ?? "";
+      img.alt = el.dataset.alt ?? "";
+      caption.textContent = `${el.dataset.alt ?? ""} (${current + 1}/${items.length})`;
+    };
+
+    items.forEach((el, i) =>
+      el.addEventListener("click", () => {
+        opener = el;
+        show(i);
+        dialog.showModal();
+      }),
+    );
+    dialog.querySelector("[data-lb-close]")!.addEventListener("click", () => dialog.close());
+    dialog.querySelector("[data-lb-prev]")!.addEventListener("click", () => show(current - 1));
+    dialog.querySelector("[data-lb-next]")!.addEventListener("click", () => show(current + 1));
+    // Clic sur le fond = fermeture
+    dialog.addEventListener("click", (e) => {
+      if (e.target === dialog) dialog.close();
+    });
+    dialog.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowLeft") show(current - 1);
+      if (e.key === "ArrowRight") show(current + 1);
+    });
+    dialog.addEventListener("close", () => {
+      img.removeAttribute("src");
+      opener?.focus();
+    });
+  }
+</script>

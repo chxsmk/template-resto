@@ -1,0 +1,61 @@
+---
+import { site } from "../config/site";
+import { oneLineAddress, telHref } from "../lib/format";
+
+const address = oneLineAddress(site);
+const { instagram, facebook } = site.links ?? {};
+const year = new Date().getFullYear();
+---
+
+<footer class="site-footer">
+  <div class="container footer-grid">
+    <div>
+      <p class="footer-brand">{site.name}</p>
+      <p class="footer-muted">{site.cuisine}</p>
+    </div>
+
+    {
+      (address || site.phone || site.email) && (
+        <address class="footer-col">
+          {address && <p>{address}</p>}
+          {site.phone && (
+            <p>
+              <a href={telHref(site.phone)}>{site.phone}</a>
+            </p>
+          )}
+          {site.email && (
+            <p>
+              <a href={`mailto:${site.email}`}>{site.email}</a>
+            </p>
+          )}
+        </address>
+      )
+    }
+
+    {
+      (instagram || facebook) && (
+        <ul class="footer-col socials" aria-label="Réseaux sociaux">
+          {instagram && (
+            <li>
+              <a href={instagram} target="_blank" rel="noopener noreferrer">
+                Instagram<span class="sr-only"> (nouvel onglet)</span>
+              </a>
+            </li>
+          )}
+          {facebook && (
+            <li>
+              <a href={facebook} target="_blank" rel="noopener noreferrer">
+                Facebook<span class="sr-only"> (nouvel onglet)</span>
+              </a>
+            </li>
+          )}
+        </ul>
+      )
+    }
+  </div>
+
+  <div class="container footer-bottom">
+    <p>© {year} {site.name} · <a href="/mentions-legales">Mentions légales</a></p>
+    <p>Site réalisé par <a href="https://moramade.fr" rel="noopener">Chamora</a></p>
+  </div>
+</footer>

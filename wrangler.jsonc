@@ -1,0 +1,10 @@
+{
+  // Cloudflare Workers "static assets" : le dossier dist/ est servi tel quel.
+  // Remplacer "name" par le nom du projet client (ex. "le-petit-comptoir").
+  "name": "template-resto",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "404-page"
+  }
+}
